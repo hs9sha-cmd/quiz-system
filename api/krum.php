@@ -283,6 +283,22 @@ if ($action === 'add_question') {
     fclose($output);
     exit;
 
+} elseif ($action === 'allow_retake') {
+    $exam_id = (int)($_POST['exam_id'] ?? 0);
+    $student_id = (int)($_POST['student_id'] ?? 0);
+    $allow = isset($_POST['allow']) ? (int)$_POST['allow'] : 1;
+    
+    if (!$exam_id || !$student_id) {
+        echo json_encode(['success' => false, 'message' => 'ข้อมูลไม่ครบถ้วน']);
+        exit;
+    }
+    
+    $stmt = $pdo->prepare("UPDATE exam_attempts SET is_retake_allowed = ? WHERE exam_id = ? AND student_id = ?");
+    $stmt->execute([$allow, $exam_id, $student_id]);
+    
+    $msg = $allow ? 'อนุญาตให้นักเรียนสอบใหม่เรียบร้อยแล้ว' : 'ยกเลิกสิทธิ์สอบใหม่เรียบร้อยแล้ว';
+    echo json_encode(['success' => true, 'message' => $msg]);
+
 } elseif ($action === 'export_scores_json') {
     $exam_id = (int)$_GET['exam_id'];
     $room = trim($_GET['room'] ?? 'all');
@@ -297,16 +313,40 @@ if ($action === 'add_question') {
     }
     
     $query = "
-        SELECT u.id as _user_id, CAST(u.roll_number AS UNSIGNED) as 'เลขที่', u.username as 'รหัสนักเรียน', 
-               CONCAT(u.first_name, ' ', u.last_name) as 'ชื่อ-สกุล', 
-               CONCAT(u.class_level, '/', u.room) as 'ชั้น', 
-               COALESCE(CAST(MAX(ea.raw_score) AS CHAR), 'ยังไม่ได้เข้าสอบ') as 'คะแนนรวม' 
-        FROM users u 
-        LEFT JOIN exam_attempts ea ON u.id = ea.student_id AND ea.exam_id = ? AND ea.status = 'submitted'
+        SELECT 
+            u.id as _user_id, 
+            CAST(u.roll_number AS UNSIGNED) as 'เลขที่', 
+            u.username as 'รหัสนักเรียน', 
+            CONCAT(u.first_name, ' ', u.last_name) as 'ชื่อ-สกุล', 
+            CONCAT(u.class_level, '/', u.room) as 'ชั้น', 
+            COALESCE(CAST(sub_ea.raw_score AS CHAR), 'ยังไม่ได้เข้าสอบ') as 'คะแนนรวม',
+            COALESCE(latest_ea.is_retake_allowed, 0) as _is_retake_allowed,
+            latest_ea.status as _attempt_status
+        FROM users u
+        LEFT JOIN (
+            SELECT ea.student_id, ea.raw_score
+            FROM exam_attempts ea
+            JOIN (
+                SELECT student_id, MAX(id) as max_sub_id
+                FROM exam_attempts
+                WHERE exam_id = ? AND status = 'submitted'
+                GROUP BY student_id
+            ) lsub ON ea.id = lsub.max_sub_id
+        ) sub_ea ON u.id = sub_ea.student_id
+        LEFT JOIN (
+            SELECT ea.student_id, ea.is_retake_allowed, ea.status
+            FROM exam_attempts ea
+            JOIN (
+                SELECT student_id, MAX(id) as max_id
+                FROM exam_attempts
+                WHERE exam_id = ?
+                GROUP BY student_id
+            ) lall ON ea.id = lall.max_id
+        ) latest_ea ON u.id = latest_ea.student_id
         WHERE u.role = 'student'
     ";
     
-    $params = [$exam_id];
+    $params = [$exam_id, $exam_id];
     
     if ($room !== 'all' && $room !== '') {
         $parts = explode('/', $room);
@@ -331,7 +371,7 @@ if ($action === 'add_question') {
         }
     }
     
-    $query .= " GROUP BY u.id ORDER BY u.class_level, u.room, CAST(u.roll_number AS UNSIGNED)";
+    $query .= " ORDER BY u.class_level, u.room, CAST(u.roll_number AS UNSIGNED)";
     
     $stmt = $pdo->prepare($query);
     $stmt->execute($params);
@@ -341,9 +381,14 @@ if ($action === 'add_question') {
     $topicStmt = $pdo->prepare("
         SELECT ea.student_id, q.topic, SUM(sa.points_earned) as topic_score
         FROM exam_attempts ea
+        JOIN (
+            SELECT student_id, MAX(id) as max_sub_id
+            FROM exam_attempts
+            WHERE exam_id = ? AND status = 'submitted'
+            GROUP BY student_id
+        ) latest ON ea.id = latest.max_sub_id
         JOIN student_answers sa ON ea.id = sa.attempt_id
         JOIN questions q ON sa.question_id = q.id
-        WHERE ea.exam_id = ? AND ea.status = 'submitted'
         GROUP BY ea.student_id, q.topic
     ");
     $topicStmt->execute([$exam_id]);
@@ -364,7 +409,11 @@ if ($action === 'add_question') {
     $final_results = [];
     foreach ($results as $row) {
         $uid = $row['_user_id'];
+        $is_retake = $row['_is_retake_allowed'];
+        $attempt_status = $row['_attempt_status'];
         unset($row['_user_id']); // Remove internal ID
+        unset($row['_is_retake_allowed']);
+        unset($row['_attempt_status']);
         
         $total_score = $row['คะแนนรวม'];
         unset($row['คะแนนรวม']);
@@ -378,6 +427,9 @@ if ($action === 'add_question') {
         }
         
         $row['คะแนนรวม'] = $total_score;
+        $row['_student_id'] = $uid;
+        $row['_is_retake_allowed'] = (int)$is_retake;
+        $row['_attempt_status'] = $attempt_status;
         
         $final_results[] = $row;
     }

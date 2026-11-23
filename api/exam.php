@@ -41,9 +41,11 @@ if ($action === 'list_active') {
         
         $exam['can_take'] = true;
         $exam['status'] = 'not_started';
+        $exam['is_retake_allowed'] = false;
         
         if ($attempt) {
             $exam['status'] = $attempt['status'];
+            $exam['is_retake_allowed'] = (bool)$attempt['is_retake_allowed'];
             if ($attempt['status'] === 'submitted' && !$attempt['is_retake_allowed']) {
                 $exam['can_take'] = false;
             } elseif ($attempt['status'] === 'in_progress') {
@@ -83,8 +85,11 @@ if ($action === 'list_active') {
         // Resume
         $attempt_id = $attempt['id'];
     } else {
-        // Start new attempt
-        $insertStmt = $pdo->prepare("INSERT INTO exam_attempts (exam_id, student_id, start_time, status) VALUES (?, ?, NOW(), 'in_progress')");
+        // Start new attempt - consume retake allowance on previous attempts
+        $resetStmt = $pdo->prepare("UPDATE exam_attempts SET is_retake_allowed = FALSE WHERE exam_id = ? AND student_id = ?");
+        $resetStmt->execute([$exam_id, $student_id]);
+        
+        $insertStmt = $pdo->prepare("INSERT INTO exam_attempts (exam_id, student_id, start_time, status, is_retake_allowed) VALUES (?, ?, NOW(), 'in_progress', FALSE)");
         $insertStmt->execute([$exam_id, $student_id]);
         $attempt_id = $pdo->lastInsertId();
     }

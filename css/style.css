@@ -119,6 +119,15 @@ input:focus, select:focus {
     background: rgba(0,0,0,0.1);
 }
 
+.btn-warning {
+    background: #f59e0b;
+    color: white;
+}
+
+.btn-warning:hover {
+    background: #d97706;
+}
+
 /* Custom Footer */
 .custom-footer {
     text-align: center;

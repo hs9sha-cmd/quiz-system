@@ -1012,7 +1012,15 @@
                     showAlert('ไม่พบข้อมูลคะแนนสำหรับการสอบและห้องนี้');
                     return;
                 }
-                const ws = XLSX.utils.json_to_sheet(res.data);
+                // Filter out internal fields (starting with _)
+                const exportData = res.data.map(r => {
+                    const copy = { ...r };
+                    Object.keys(copy).forEach(k => {
+                        if (k.startsWith('_')) delete copy[k];
+                    });
+                    return copy;
+                });
+                const ws = XLSX.utils.json_to_sheet(exportData);
                 const wb = XLSX.utils.book_new();
                 XLSX.utils.book_append_sheet(wb, ws, "Scores");
                 
@@ -1022,6 +1030,28 @@
                 showAlert('เกิดข้อผิดพลาดในการดึงข้อมูล');
             }
         });
+
+        async function toggleRetake(examId, studentId, allow) {
+            const confirmMsg = allow 
+                ? 'คุณต้องการ "อนุญาตให้สอบใหม่" แก่นักเรียนคนนี้หรือไม่?\n(นักเรียนจะสามารถกดเข้าทำข้อสอบชุดนี้ได้อีก 1 ครั้ง)'
+                : 'คุณต้องการ "ยกเลิก" สิทธิ์สอบใหม่ของนักเรียนคนนี้ใช่หรือไม่?';
+            
+            if (!confirm(confirmMsg)) return;
+            
+            const res = await adminApiCall('krum.php', {
+                action: 'allow_retake',
+                exam_id: examId,
+                student_id: studentId,
+                allow: allow
+            });
+            
+            if (res.success) {
+                showAlert(res.message, 'success');
+                viewScores();
+            } else {
+                showAlert(res.message);
+            }
+        }
 
         async function viewScores() {
             const examId = document.getElementById('export-exam-select').value;
@@ -1055,7 +1085,7 @@
                                     <tr style="background: var(--bg-light); border-bottom: 2px solid var(--border-color);">
                 `;
                 
-                const headers = Object.keys(res.data[0]);
+                const headers = Object.keys(res.data[0]).filter(h => !h.startsWith('_'));
                 headers.forEach(h => {
                     if (h === 'คะแนนรวม') {
                         html += `<th style="padding: 0.75rem 1rem; font-weight: bold; color: white; background: var(--accent-blue);">${h}</th>`;
@@ -1063,6 +1093,7 @@
                         html += `<th style="padding: 0.75rem 1rem; font-weight: 600; color: var(--text-secondary);">${h}</th>`;
                     }
                 });
+                html += `<th style="padding: 0.75rem 1rem; font-weight: 600; color: var(--text-secondary); text-align: center;">จัดการ</th>`;
                 
                 html += `           </tr>
                                 </thead>
@@ -1080,6 +1111,26 @@
                             html += `<td style="padding: 0.75rem 1rem;">${val}</td>`;
                         }
                     });
+                    
+                    // Action column
+                    let actionHtml = '';
+                    if (row['คะแนนรวม'] === 'ยังไม่ได้เข้าสอบ' && row._attempt_status !== 'submitted') {
+                        actionHtml = '<span style="color:var(--text-secondary); font-size:0.85rem;">-</span>';
+                    } else if (row._is_retake_allowed == 1) {
+                        actionHtml = `
+                            <span style="display:inline-flex; align-items:center; gap:0.4rem;">
+                                <span style="color:#16a34a; font-weight:600; font-size:0.8rem;">✓ อนุญาตแล้ว</span>
+                                <button onclick="toggleRetake(${examId}, ${row._student_id}, 0)" class="btn" style="background:#f1f5f9; color:#64748b; border:1px solid #cbd5e1; padding:0.2rem 0.5rem; font-size:0.75rem; border-radius:4px; width:auto; cursor:pointer;" title="ยกเลิกสิทธิ์สอบใหม่">ยกเลิก</button>
+                            </span>
+                        `;
+                    } else {
+                        actionHtml = `
+                            <button onclick="toggleRetake(${examId}, ${row._student_id}, 1)" class="btn" style="background:#f59e0b; color:white; border:none; padding:0.25rem 0.6rem; font-size:0.8rem; border-radius:4px; width:auto; font-weight:500; cursor:pointer;">
+                                🔄 อนุญาตให้สอบใหม่
+                            </button>
+                        `;
+                    }
+                    html += `<td style="padding: 0.75rem 1rem; text-align: center;">${actionHtml}</td>`;
                     html += `</tr>`;
                 });
                 

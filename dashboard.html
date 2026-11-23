@@ -80,7 +80,7 @@
                         </div>
                         <div>
                             ${ex.can_take 
-                                ? `<button onclick="startExam(${ex.id})" class="btn btn-primary" style="width: auto;">${ex.status === 'in_progress' ? 'ทำข้อสอบต่อ' : 'เข้าสอบ'}</button>`
+                                ? `<button onclick="startExam(${ex.id})" class="btn ${ex.is_retake_allowed ? 'btn-warning' : 'btn-primary'}" style="width: auto;">${ex.status === 'in_progress' ? 'ทำข้อสอบต่อ' : (ex.is_retake_allowed ? 'สอบใหม่' : 'เข้าสอบ')}</button>`
                                 : `<span style="color: var(--text-secondary);">สอบแล้ว</span>`
                             }
                         </div>
