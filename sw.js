@@ -1,16 +1,16 @@
 // sw.js - Service Worker for TWM PWA
-const CACHE_NAME = 'twm-quiz-v3';
+const CACHE_NAME = 'twm-quiz-v4';
 const STATIC_ASSETS = [
   './',
   './index.html',
   './css/style.css',
   './js/app.js',
-  './favicon.png',
-  './apple-touch-icon.png',
-  './images/icon-180.png',
-  './images/icon-192.png',
-  './images/icon-512.png',
-  './manifest.json'
+  './favicon.png?v=4',
+  './apple-touch-icon.png?v=4',
+  './images/icon-180.png?v=4',
+  './images/icon-192.png?v=4',
+  './images/icon-512.png?v=4',
+  './manifest.json?v=4'
 ];
 
 self.addEventListener('install', (event) => {
