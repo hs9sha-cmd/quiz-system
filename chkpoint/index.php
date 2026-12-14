@@ -1,13 +1,9 @@
 <?php
 // ChkPoint/index.php
-session_start();
-require_once '../config/db.php';
+require_once __DIR__ . '/../config/common.php';
 
 // SSO Check: Ensure user is logged in
-if (!isset($_SESSION['user_id'])) {
-    header("Location: ../index.html");
-    exit;
-}
+page_require_login();
 
 // Redirect teachers to the Admin panel
 if (isset($_SESSION['role']) && $_SESSION['role'] === 'teacher') {

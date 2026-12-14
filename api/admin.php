@@ -1,14 +1,10 @@
 <?php
 // api/admin.php
-session_start();
-require_once '../config/db.php';
+require_once __DIR__ . '/../config/common.php';
 
 header('Content-Type: application/json');
 
-if (!isset($_SESSION['user_id']) || $_SESSION['role'] !== 'teacher') {
-    echo json_encode(['success' => false, 'message' => 'Unauthorized']);
-    exit;
-}
+api_require_login('teacher');
 
 $action = $_GET['action'] ?? $_POST['action'] ?? '';
 
@@ -17,31 +13,6 @@ if ($action === 'list_students') {
     $stmt->execute();
     echo json_encode(['success' => true, 'students' => $stmt->fetchAll()]);
     
-} elseif ($action === 'allow_retake') {
-    $attempt_id = $_POST['attempt_id'] ?? 0;
-    
-    $stmt = $pdo->prepare("UPDATE exam_attempts SET is_retake_allowed = TRUE WHERE id = ?");
-    $stmt->execute([$attempt_id]);
-    
-    echo json_encode(['success' => true, 'message' => 'Retake allowed']);
-    
-} elseif ($action === 'add_student') {
-    $username = $_POST['username'] ?? '';
-    $first_name = $_POST['first_name'] ?? '';
-    $last_name = $_POST['last_name'] ?? '';
-    $class_level = $_POST['class_level'] ?? '';
-    $room = $_POST['room'] ?? '';
-    $roll_number = $_POST['roll_number'] ?? '';
-    
-    $hash = password_hash('1234', PASSWORD_BCRYPT); // Default password rule
-    
-    try {
-        $stmt = $pdo->prepare("INSERT INTO users (username, password_hash, role, first_name, last_name, class_level, room, roll_number, is_first_login) VALUES (?, ?, 'student', ?, ?, ?, ?, ?, TRUE)");
-        $stmt->execute([$username, $hash, $first_name, $last_name, $class_level, $room, $roll_number]);
-        echo json_encode(['success' => true, 'message' => 'Student added successfully']);
-    } catch (PDOException $e) {
-        echo json_encode(['success' => false, 'message' => 'Error adding student. Student ID might already exist.']);
-    }
 } elseif ($action === 'import_students') {
     if (!isset($_FILES['csv_file']) || $_FILES['csv_file']['error'] !== UPLOAD_ERR_OK) {
         echo json_encode(['success' => false, 'message' => 'Please upload a valid CSV file']);
@@ -49,7 +20,7 @@ if ($action === 'list_students') {
     }
 
     $fileTmpPath = $_FILES['csv_file']['tmp_name'];
-    $hash = password_hash('1234', PASSWORD_BCRYPT);
+    $hash = password_hash(DEFAULT_STUDENT_PASSWORD, PASSWORD_BCRYPT);
     $successCount = 0;
     $errorCount = 0;
 

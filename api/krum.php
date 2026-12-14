@@ -1,14 +1,10 @@
 <?php
 // api/krum.php
-session_start();
-require_once __DIR__ . '/../config/db.php';
+require_once __DIR__ . '/../config/common.php';
 
 header('Content-Type: application/json');
 
-if (!isset($_SESSION['user_id']) || $_SESSION['role'] !== 'teacher') {
-    echo json_encode(['success' => false, 'message' => 'Unauthorized']);
-    exit;
-}
+api_require_login('teacher');
 
 // Auto-heal: Ensure default subject and score structure exist
 try {
@@ -144,18 +140,8 @@ if ($action === 'add_question') {
     $target_raw_score = (int)($_POST['target_raw_score'] ?? 10);
     $time_limit = (int)($_POST['time_limit_minutes'] ?? 30);
     
-    $target_room_val = trim($_POST['target_room'] ?? '');
-    if ($target_room_val === '' || $target_room_val === 'all') {
-        $target_class_level = '';
-        $target_room = '';
-    } else {
-        $parts = explode('/', $target_room_val);
-        $target_class_level = $parts[0] ?? '';
-        $target_room = $parts[1] ?? '';
-        if ($target_room === 'all') {
-            $target_room = ''; // So it matches any room for this class
-        }
-    }
+    // '' means any class/room, so the exam matches every student
+    [$target_class_level, $target_room] = parse_class_room($_POST['target_room'] ?? '');
     
     $is_active = isset($_POST['is_active']) ? 1 : 0;
 
@@ -211,77 +197,6 @@ if ($action === 'add_question') {
     } catch (Exception $e) {
         echo json_encode(['success' => false, 'message' => 'Error: ' . $e->getMessage()]);
     }
-
-} elseif ($action === 'get_score_structures') {
-    $stmt = $pdo->query("SELECT * FROM score_structures WHERE subject_id = 1 ORDER BY order_index ASC");
-    echo json_encode(['success' => true, 'structures' => $stmt->fetchAll()]);
-
-} elseif ($action === 'export_scores') {
-    $exam_id = (int)$_GET['exam_id'];
-    $room = trim($_GET['room'] ?? 'all');
-    
-    // Fetch exam info
-    $stmt = $pdo->prepare("SELECT title FROM exams WHERE id = ?");
-    $stmt->execute([$exam_id]);
-    $exam = $stmt->fetch();
-    
-    if (!$exam) {
-        die("Exam not found");
-    }
-    
-    // Fetch scores
-    $query = "
-        SELECT u.student_number, u.first_name, u.last_name, u.class_level, u.room, MAX(ea.raw_score) as raw_score 
-        FROM users u 
-        JOIN exam_attempts ea ON u.id = ea.student_id 
-        WHERE ea.exam_id = ? AND u.role = 'student' AND ea.status = 'submitted'
-    ";
-    
-    $params = [$exam_id];
-    
-    if ($room !== 'all' && $room !== '') {
-        $parts = explode('/', $room);
-        $cls = $parts[0] ?? '';
-        $rm = $parts[1] ?? '';
-        
-        $query .= " AND u.class_level = ?";
-        $params[] = $cls;
-        
-        if ($rm !== 'all' && $rm !== '') {
-            $query .= " AND u.room = ?";
-            $params[] = $rm;
-        }
-    }
-    
-    $query .= " GROUP BY u.id ORDER BY u.class_level, u.room, CAST(u.student_number AS UNSIGNED)";
-    
-    $stmt = $pdo->prepare($query);
-    $stmt->execute($params);
-    $results = $stmt->fetchAll(PDO::FETCH_ASSOC);
-    
-    // Generate CSV
-    $filename = "คะแนน_" . $exam['title'] . ($room !== 'all' ? "_$room" : "") . ".csv";
-    
-    header('Content-Type: text/csv; charset=utf-8');
-    header('Content-Disposition: attachment; filename=' . $filename);
-    
-    // Add UTF-8 BOM for Excel compatibility
-    echo "\xEF\xBB\xBF";
-    
-    $output = fopen('php://output', 'w');
-    fputcsv($output, ['เลขที่', 'ชื่อ-สกุล', 'ชั้น', 'ห้อง', 'คะแนน']);
-    
-    foreach ($results as $row) {
-        fputcsv($output, [
-            $row['student_number'],
-            $row['first_name'] . ' ' . $row['last_name'],
-            $row['class_level'],
-            $row['room'],
-            $row['raw_score']
-        ]);
-    }
-    fclose($output);
-    exit;
 
 } elseif ($action === 'allow_retake') {
     $exam_id = (int)($_POST['exam_id'] ?? 0);
@@ -349,14 +264,12 @@ if ($action === 'add_question') {
     $params = [$exam_id, $exam_id];
     
     if ($room !== 'all' && $room !== '') {
-        $parts = explode('/', $room);
-        $cls = $parts[0] ?? '';
-        $rm = $parts[1] ?? '';
+        [$cls, $rm] = parse_class_room($room);
         
         $query .= " AND u.class_level = ?";
         $params[] = $cls;
         
-        if ($rm !== 'all' && $rm !== '') {
+        if ($rm !== '') {
             $query .= " AND u.room = ?";
             $params[] = $rm;
         }
@@ -438,10 +351,10 @@ if ($action === 'add_question') {
 
 } elseif ($action === 'reset_password') {
     $student_id = (int)$_POST['student_id'];
-    $hash = password_hash('1234', PASSWORD_BCRYPT);
+    $hash = password_hash(DEFAULT_STUDENT_PASSWORD, PASSWORD_BCRYPT);
     $stmt = $pdo->prepare("UPDATE users SET password_hash = ?, is_first_login = TRUE WHERE id = ? AND role = 'student'");
     $stmt->execute([$hash, $student_id]);
-    echo json_encode(['success' => true, 'message' => 'รีเซ็ตรหัสผ่านเป็น 1234 สำเร็จ']);
+    echo json_encode(['success' => true, 'message' => 'รีเซ็ตรหัสผ่านเป็น ' . DEFAULT_STUDENT_PASSWORD . ' สำเร็จ']);
 
 } else {
     echo json_encode(['success' => false, 'message' => 'Invalid action']);

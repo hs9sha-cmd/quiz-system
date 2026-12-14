@@ -1,13 +1,9 @@
 <?php
-session_start();
-require_once '../config/db.php';
+require_once __DIR__ . '/../config/common.php';
 
 header('Content-Type: application/json');
 
-if (!isset($_SESSION['user_id']) || $_SESSION['role'] !== 'teacher') {
-    echo json_encode(['success' => false, 'message' => 'Unauthorized']);
-    exit;
-}
+api_require_login('teacher');
 
 try {
     // We create a new connection to allow multiple statements if needed, or just use exec()

@@ -1,14 +1,10 @@
 <?php
 // api/submit.php
-session_start();
-require_once '../config/db.php';
+require_once __DIR__ . '/../config/common.php';
 
 header('Content-Type: application/json');
 
-if (!isset($_SESSION['user_id'])) {
-    echo json_encode(['success' => false, 'message' => 'Not authenticated']);
-    exit;
-}
+api_require_login();
 
 $action = $_POST['action'] ?? '';
 
@@ -27,39 +23,73 @@ if ($action === 'submit_exam') {
         exit;
     }
     
+    if (!is_array($answers)) {
+        $answers = [];
+    }
+
+    // Look up the points of every answered question in one query
+    $points_by_id = [];
+    $question_ids = array_column($answers, 'id');
+    if ($question_ids) {
+        $placeholders = implode(',', array_fill(0, count($question_ids), '?'));
+        $qStmt = $pdo->prepare("SELECT id, points FROM questions WHERE id IN ($placeholders)");
+        $qStmt->execute($question_ids);
+        foreach ($qStmt->fetchAll() as $q) {
+            $points_by_id[$q['id']] = $q['points'];
+        }
+    }
+
+    // Grade the answers (nothing is written yet)
     $total_raw_score = 0;
-    
-    // Process answers
+    $answer_rows = [];
     foreach ($answers as $ans) {
         $q_id = $ans['id'];
         $selected = $ans['answer'];
-        
+
         // Retrieve correct answer from session mapping
         $correct_mapped = $_SESSION['exam_mapping'][$attempt_id][$q_id] ?? null;
-        
-        // Get question points
-        $qStmt = $pdo->prepare("SELECT points FROM questions WHERE id = ?");
-        $qStmt->execute([$q_id]);
-        $question = $qStmt->fetch();
-        
+
         $is_correct = false;
         $points_earned = 0;
-        
+
         if ($correct_mapped && $selected === $correct_mapped) {
             $is_correct = true;
-            $points_earned = $question['points'] ?? 1;
+            $points_earned = $points_by_id[$q_id] ?? 1;
             $total_raw_score += $points_earned;
         }
-        
-        // Save student answer
-        $insertStmt = $pdo->prepare("INSERT INTO student_answers (attempt_id, question_id, selected_option, is_correct, points_earned) VALUES (?, ?, ?, ?, ?)");
-        $insertStmt->execute([$attempt_id, $q_id, $selected, $is_correct ? 1 : 0, $points_earned]);
+
+        $answer_rows[] = [$attempt_id, $q_id, $selected, $is_correct ? 1 : 0, $points_earned];
     }
-    
-    // Update attempt
-    $updateStmt = $pdo->prepare("UPDATE exam_attempts SET status = 'submitted', end_time = NOW(), raw_score = ? WHERE id = ?");
-    $updateStmt->execute([$total_raw_score, $attempt_id]);
-    
+
+    // Save the attempt and its answers together: either all of it is stored or none of it.
+    try {
+        $pdo->beginTransaction();
+
+        // Mark the attempt submitted first. Only one request can move it out of
+        // 'in_progress', so a double-click or a resent request cannot save the answers twice.
+        $updateStmt = $pdo->prepare("UPDATE exam_attempts SET status = 'submitted', end_time = NOW(), raw_score = ? WHERE id = ? AND student_id = ? AND status = 'in_progress'");
+        $updateStmt->execute([$total_raw_score, $attempt_id, $student_id]);
+        if ($updateStmt->rowCount() === 0) {
+            $pdo->rollBack();
+            echo json_encode(['success' => false, 'message' => 'Invalid or already submitted attempt']);
+            exit;
+        }
+
+        $insertStmt = $pdo->prepare("INSERT INTO student_answers (attempt_id, question_id, selected_option, is_correct, points_earned) VALUES (?, ?, ?, ?, ?)");
+        foreach ($answer_rows as $row) {
+            $insertStmt->execute($row);
+        }
+
+        $pdo->commit();
+    } catch (Exception $e) {
+        if ($pdo->inTransaction()) {
+            $pdo->rollBack();
+        }
+        // The attempt stays 'in_progress' and the session mapping is kept, so the student can submit again.
+        echo json_encode(['success' => false, 'message' => 'บันทึกคำตอบไม่สำเร็จ กรุณากดส่งอีกครั้ง']);
+        exit;
+    }
+
     // Clear session mapping
     unset($_SESSION['exam_mapping'][$attempt_id]);
     

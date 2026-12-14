@@ -1,13 +1,9 @@
 <?php
 // ChkPoint/admin.php
-session_start();
-require_once '../config/db.php';
+require_once __DIR__ . '/../config/common.php';
 
 // SSO Check: Ensure user is logged in and is a teacher
-if (!isset($_SESSION['user_id']) || $_SESSION['role'] !== 'teacher') {
-    header("Location: ../index.html");
-    exit;
-}
+page_require_login('teacher');
 
 $message = '';
 $message_type = 'success';

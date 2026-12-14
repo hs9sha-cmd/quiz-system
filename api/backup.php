@@ -1,10 +1,7 @@
 <?php
-session_start();
-require_once '../config/db.php';
+require_once __DIR__ . '/../config/common.php';
 
-if (!isset($_SESSION['user_id']) || $_SESSION['role'] !== 'teacher') {
-    die('Unauthorized');
-}
+api_require_login('teacher', false);
 
 // Generate SQL Dump
 $tables = [];

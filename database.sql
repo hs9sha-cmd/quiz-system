@@ -19,6 +19,8 @@ CREATE TABLE IF NOT EXISTS subjects (
     subject_code VARCHAR(20) NOT NULL,
     subject_name VARCHAR(255) NOT NULL,
     teacher_id INT NOT NULL,
+    google_sheet_url TEXT DEFAULT NULL, -- Published CSV link that ChkPoint reads for students' scores
+    webhook_url TEXT DEFAULT NULL, -- Apps Script web app URL that receives exam scores
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
     FOREIGN KEY (teacher_id) REFERENCES users(id) ON DELETE CASCADE
 );
