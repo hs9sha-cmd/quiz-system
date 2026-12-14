@@ -102,19 +102,38 @@ if ($action === 'list_active') {
     
     // Validate attempt
     $stmt = $pdo->prepare("
-        SELECT ea.id, ea.exam_id, e.target_raw_score, e.subject_id, e.topic 
+        SELECT ea.id, ea.exam_id, ea.start_time, e.target_raw_score, e.subject_id, e.topic,
+               e.time_limit_minutes, NOW() AS db_now
         FROM exam_attempts ea
         JOIN exams e ON ea.exam_id = e.id
         WHERE ea.id = ? AND ea.student_id = ? AND ea.status = 'in_progress'
     ");
     $stmt->execute([$attempt_id, $student_id]);
     $attempt = $stmt->fetch();
-    
+
     if (!$attempt) {
         echo json_encode(['success' => false, 'message' => 'Invalid attempt']);
         exit;
     }
-    
+
+    // Time left, counted from when the attempt started (both times come from the
+    // database clock), so reloading the page does not restart the timer.
+    $ends_at = strtotime($attempt['start_time']) + (int)$attempt['time_limit_minutes'] * 60;
+    $remaining_seconds = max(0, $ends_at - strtotime($attempt['db_now']));
+
+    // Same attempt, same browser session: hand back the questions already drawn,
+    // in the same order with the same option order, instead of drawing a new set.
+    $saved_set = $_SESSION['exam_questions'][$attempt_id] ?? null;
+    if ($saved_set) {
+        echo json_encode([
+            'success' => true,
+            'questions' => $saved_set['questions'],
+            'set_id' => $saved_set['set_id'],
+            'remaining_seconds' => $remaining_seconds
+        ]);
+        exit;
+    }
+
     // Algorithm to select questions based on Blueprint (or legacy topic)
     $blueprint = json_decode($attempt['topic'], true);
     if (!is_array($blueprint)) {
@@ -235,7 +254,20 @@ if ($action === 'list_active') {
         ];
     }
     
-    echo json_encode(['success' => true, 'questions' => $final_questions]);
+    // Remember this set for the attempt. set_id changes whenever a new set is drawn,
+    // so answers the browser saved for an older set are not applied to this one.
+    $set_id = bin2hex(random_bytes(8));
+    $_SESSION['exam_questions'][$attempt_id] = [
+        'set_id' => $set_id,
+        'questions' => $final_questions
+    ];
+
+    echo json_encode([
+        'success' => true,
+        'questions' => $final_questions,
+        'set_id' => $set_id,
+        'remaining_seconds' => $remaining_seconds
+    ]);
 } else {
     echo json_encode(['success' => false, 'message' => 'Invalid action']);
 }

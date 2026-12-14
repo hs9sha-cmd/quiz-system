@@ -45,10 +45,11 @@
     <script>
         const urlParams = new URLSearchParams(window.location.search);
         const attemptId = urlParams.get('attempt_id');
-        const timeLimit = parseInt(urlParams.get('time') || '30'); // minutes
         
         let endTime;
         let timerInterval;
+        let answersKey = null; // localStorage key for this attempt's question set
+        let submitting = false;
 
         async function initExam() {
             if (!attemptId) {
@@ -56,18 +57,36 @@
                 return;
             }
             
-            // In a real app, endTime should be fetched from backend based on start_time
-            // For now, we set it locally based on timeLimit
-            endTime = new Date(new Date().getTime() + timeLimit * 60000);
-            
-            startTimer();
-            await loadQuestions();
+            // Questions first: the server says how much time is left, and if time
+            // already ran out the timer submits right away, so the answers must be on the page.
+            const loaded = await loadQuestions();
+            if (loaded) {
+                startTimer();
+                // Keep the login session alive during a long exam (the score check needs it)
+                setInterval(() => apiCall('auth.php', { action: 'me' }), 4 * 60 * 1000);
+            }
+        }
+
+        // ---- Answers kept in this browser, so a reload or app switch does not lose them ----
+        function loadSavedAnswers() {
+            try { return JSON.parse(localStorage.getItem(answersKey) || '{}'); } catch (e) { return {}; }
+        }
+
+        function saveAnswer(qId, value) {
+            const saved = loadSavedAnswers();
+            saved[qId] = value;
+            try { localStorage.setItem(answersKey, JSON.stringify(saved)); } catch (e) { /* storage full or blocked */ }
+        }
+
+        function clearSavedAnswers() {
+            const prefix = `exam_answers_${attemptId}_`;
+            Object.keys(localStorage).filter(k => k.startsWith(prefix)).forEach(k => localStorage.removeItem(k));
         }
         
         function startTimer() {
             const timerEl = document.getElementById('timer');
             
-            timerInterval = setInterval(() => {
+            const tick = () => {
                 const now = new Date();
                 const diff = endTime - now;
                 
@@ -75,8 +94,10 @@
                     clearInterval(timerInterval);
                     timerEl.textContent = "00:00:00";
                     timerEl.classList.add('warning');
-                    alert("หมดเวลาทำข้อสอบ! ระบบจะส่งคำตอบโดยอัตโนมัติ");
-                    submitExam();
+                    if (!submitting) {
+                        alert("หมดเวลาทำข้อสอบ! ระบบจะส่งคำตอบโดยอัตโนมัติ");
+                        submitExam();
+                    }
                     return;
                 }
                 
@@ -93,8 +114,10 @@
                     (h > 0 ? h.toString().padStart(2, '0') + ':' : '') + 
                     m.toString().padStart(2, '0') + ':' + 
                     s.toString().padStart(2, '0');
-                    
-            }, 1000);
+            };
+            // Start the interval first so a time-up on the very first tick can clear it
+            timerInterval = setInterval(tick, 1000);
+            tick();
         }
         
         async function loadQuestions() {
@@ -104,8 +127,12 @@
             if (res.success) {
                 if (res.questions.length === 0) {
                     container.innerHTML = '<p class="text-center">ไม่พบข้อสอบ กรุณาติดต่อครูผู้สอน</p>';
-                    return;
+                    return false;
                 }
+
+                // Time left comes from the server (counted from the attempt's start time)
+                endTime = new Date(Date.now() + res.remaining_seconds * 1000);
+                answersKey = `exam_answers_${attemptId}_${res.set_id}`;
                 
                 let html = '';
                 res.questions.forEach((q, index) => {
@@ -137,12 +164,28 @@
                 
                 container.innerHTML = html;
                 document.getElementById('submit-container').style.display = 'block';
+
+                // Put back answers chosen before a reload, and save each new choice
+                const saved = loadSavedAnswers();
+                Object.entries(saved).forEach(([qId, value]) => {
+                    const input = container.querySelector(`input[name="q_${qId}"][value="${value}"]`);
+                    if (input) input.checked = true;
+                });
+                container.addEventListener('change', (e) => {
+                    if (e.target.matches('input.option-input')) {
+                        saveAnswer(e.target.name.slice(2), e.target.value);
+                    }
+                });
+                return true;
             } else {
                 container.innerHTML = `<div class="alert error">${res.message}</div>`;
+                return false;
             }
         }
         
         async function submitExam() {
+            if (submitting) return;
+            submitting = true;
             clearInterval(timerInterval);
             
             // Gather answers
@@ -163,8 +206,10 @@
             };
             
             const res = await apiCall('submit.php', submitData);
+            submitting = false;
             
             if (res.success) {
+                clearSavedAnswers();
                 document.getElementById('questions-container').innerHTML = `
                     <div class="glass-card" style="text-align: center; padding: 3rem;">
                         <h2 style="color: var(--success); margin-bottom: 1rem;">ส่งข้อสอบเรียบร้อยแล้ว!</h2>

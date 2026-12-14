@@ -92,6 +92,7 @@ if ($action === 'submit_exam') {
 
     // Clear session mapping
     unset($_SESSION['exam_mapping'][$attempt_id]);
+    unset($_SESSION['exam_questions'][$attempt_id]);
     
     // --- Google Sheets Auto-Sync Webhook ---
     try {
