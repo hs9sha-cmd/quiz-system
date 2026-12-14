@@ -16,7 +16,7 @@
     <link rel="apple-touch-icon" sizes="180x180" href="images/icon-180.png?v=4">
     <link rel="icon" type="image/png" sizes="192x192" href="images/icon-192.png?v=4">
     <link rel="icon" href="favicon.png?v=4" type="image/png">
-    <link rel="stylesheet" href="css/style.css">
+    <link rel="stylesheet" href="css/style.css?v=6">
 </head>
 <body>
     <main style="max-width: 800px; margin: 0 auto; width: 100%;">
@@ -64,7 +64,10 @@
             }
             
             document.getElementById('student-name').textContent = `${res.user.first_name} ${res.user.last_name}`;
-            document.getElementById('student-info').textContent = `ม.${res.user.class_level}/${res.user.room} เลขที่ ${res.user.roll_number} | รหัส: ${res.user.username}`;
+            // class_level is usually stored as "ม.1" already; add "ม." only when it is missing
+            const classLevel = String(res.user.class_level || '');
+            const classLabel = classLevel.startsWith('ม.') ? classLevel : `ม.${classLevel}`;
+            document.getElementById('student-info').textContent = `${classLabel}/${res.user.room} เลขที่ ${res.user.roll_number} | รหัส: ${res.user.username}`;
             
             loadExams();
             loadDashboard();
@@ -76,14 +79,14 @@
             
             if (res.success && res.exams.length > 0) {
                 container.innerHTML = res.exams.map(ex => `
-                    <div class="glass-card" style="margin-bottom: 1rem; display: flex; justify-content: space-between; align-items: center; padding: 1.5rem;">
+                    <div class="glass-card" style="margin-bottom: 1rem; display: flex; justify-content: space-between; align-items: center; gap: 1rem; padding: 1.5rem;">
                         <div>
                             <h4>${ex.title}</h4>
                             <p style="color: var(--text-secondary); font-size: 0.9rem;">${ex.subject_name} | เวลา: ${ex.time_limit_minutes} นาที</p>
                         </div>
                         <div>
                             ${ex.can_take 
-                                ? `<button onclick="startExam(${ex.id})" class="btn ${ex.is_retake_allowed ? 'btn-warning' : 'btn-primary'}" style="width: auto;">${ex.status === 'in_progress' ? 'ทำข้อสอบต่อ' : (ex.is_retake_allowed ? 'สอบใหม่' : 'เข้าสอบ')}</button>`
+                                ? `<button onclick="startExam(${ex.id})" class="btn ${ex.is_retake_allowed ? 'btn-warning' : 'btn-primary'}" style="width: auto; white-space: nowrap;">${ex.status === 'in_progress' ? 'ทำข้อสอบต่อ' : (ex.is_retake_allowed ? 'สอบใหม่' : 'เข้าสอบ')}</button>`
                                 : `<span style="color: var(--text-secondary);">สอบแล้ว</span>`
                             }
                         </div>

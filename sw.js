@@ -1,9 +1,9 @@
 // sw.js - Service Worker for TWM PWA
-const CACHE_NAME = 'twm-quiz-v5';
+const CACHE_NAME = 'twm-quiz-v6';
 const STATIC_ASSETS = [
   './',
   './index.html',
-  './css/style.css',
+  './css/style.css?v=6',
   './js/app.js',
   './favicon.png?v=4',
   './apple-touch-icon.png?v=4',

@@ -16,7 +16,7 @@
     <link rel="apple-touch-icon" sizes="180x180" href="../images/icon-180.png?v=4">
     <link rel="icon" type="image/png" sizes="192x192" href="../images/icon-192.png?v=4">
     <link rel="icon" href="../favicon.png?v=4" type="image/png">
-    <link rel="stylesheet" href="../css/style.css">
+    <link rel="stylesheet" href="../css/style.css?v=6">
     <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
     <style>
         .admin-nav { display: flex; gap: 1rem; margin-bottom: 2rem; overflow-x: auto; padding-bottom: 0.5rem; }
@@ -70,9 +70,9 @@
             
             <div class="glass-card">
                 <h3>รายชื่อนักเรียนในระบบ</h3>
-                <div style="display: flex; gap: 1rem; margin-top: 1rem; justify-content: space-between; align-items: center;">
-                    <input type="text" id="filter-all" placeholder="ค้นหา (ห้อง, เลขที่, รหัส, ชื่อ)..." oninput="renderStudents()" style="padding: 0.5rem; width: 300px;">
-                    <button onclick="deleteSelectedStudents()" class="btn btn-secondary" style="width: auto; background: var(--danger); color: white; border: none;">ลบนักเรียนที่เลือก</button>
+                <div style="display: flex; flex-wrap: wrap; gap: 1rem; margin-top: 1rem; justify-content: space-between; align-items: center;">
+                    <input type="text" id="filter-all" placeholder="ค้นหา (ห้อง, เลขที่, รหัส, ชื่อ)..." oninput="renderStudents()" style="padding: 0.5rem; width: 300px; max-width: 100%;">
+                    <button onclick="deleteSelectedStudents()" class="btn btn-secondary" style="width: auto; white-space: nowrap; background: var(--danger); color: white; border: none;">ลบนักเรียนที่เลือก</button>
                 </div>
                 <div style="margin-top: 1rem; overflow-x: auto;">
                     <table style="width: 100%; text-align: left; border-collapse: collapse;">
