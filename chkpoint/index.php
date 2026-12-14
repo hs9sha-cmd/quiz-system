@@ -80,13 +80,13 @@ if (empty($subjects)) {
         // Parse CSV
         $lines = explode("\n", $csv_data);
         if (count($lines) > 0) {
-            $headers = str_getcsv($lines[0]);
+            $headers = str_getcsv($lines[0], ",", "\"", "\\");
             
             // Search for the student by ID (Column B, index 1)
             for ($i = 1; $i < count($lines); $i++) {
                 if (trim($lines[$i]) === '') continue;
                 
-                $row = str_getcsv($lines[$i]);
+                $row = str_getcsv($lines[$i], ",", "\"", "\\");
                 if (isset($row[1]) && trim($row[1]) === $student_id) {
                     $student_data = $row;
                     break;
@@ -108,50 +108,7 @@ if (empty($subjects)) {
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>ผลการเรียน - ChkPoint</title>
-    <link rel="stylesheet" href="assets/css/style.css">
-    <style>
-        .tabs {
-            display: flex;
-            flex-wrap: wrap;
-            gap: 8px;
-            margin-bottom: 24px;
-            border-bottom: 1px solid var(--border-color);
-            padding-bottom: 12px;
-        }
-        .tab-btn {
-            padding: 8px 16px;
-            border-radius: 20px;
-            background-color: #f0f0f5;
-            color: var(--text-secondary);
-            font-size: 14px;
-            font-weight: 500;
-            text-decoration: none;
-            transition: all 0.2s;
-        }
-        .tab-btn:hover {
-            background-color: #e5e5ea;
-            color: var(--text-primary);
-        }
-        .tab-btn.active {
-            background-color: var(--text-primary);
-            color: #ffffff;
-        }
-        .back-to-quiz {
-            display: inline-block;
-            margin-bottom: 20px;
-            padding: 8px 16px;
-            background-color: #f0f0f5;
-            color: var(--text-primary);
-            border-radius: 8px;
-            text-decoration: none;
-            font-size: 14px;
-            font-weight: 500;
-            border: 1px solid var(--border-color);
-        }
-        .back-to-quiz:hover {
-            background-color: #e5e5ea;
-        }
-    </style>
+    <link rel="stylesheet" href="../css/style.css?v=5">
 </head>
 <body>
     <header>
@@ -243,5 +200,6 @@ if (empty($subjects)) {
             <?php endif; ?>
         </div>
     </main>
+    <script src="../js/app.js"></script>
 </body>
 </html>

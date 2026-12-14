@@ -269,3 +269,225 @@ th {
     user-select: none; /* Standard syntax */
     -webkit-touch-callout: none; /* iOS Safari (disable long press popup) */
 }
+
+/* ==========================================================
+   ChkPoint (chkpoint/index.php, chkpoint/admin.php)
+   Uses the same colours, font and inputs as the Quiz pages.
+   ========================================================== */
+
+input[type="url"] {
+    width: 100%;
+    padding: 0.85rem 1rem;
+    background: #ffffff;
+    border: 1px solid var(--border-color);
+    border-radius: 12px;
+    color: var(--text-primary);
+    font-size: 1rem;
+    transition: border-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+/* Top bar */
+header {
+    background-color: rgba(255, 255, 255, 0.8);
+    backdrop-filter: blur(10px);
+    -webkit-backdrop-filter: blur(10px);
+    border-bottom: 1px solid var(--border-color);
+    padding: 1rem 2.5rem;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 0.75rem;
+    position: sticky;
+    top: 0;
+    z-index: 100;
+}
+.brand {
+    font-size: 1.25rem;
+    font-weight: 600;
+    color: var(--text-primary);
+    text-decoration: none;
+}
+.user-menu a {
+    color: var(--accent-blue);
+    text-decoration: none;
+    font-weight: 500;
+    margin-left: 1.25rem;
+}
+.user-menu a:hover {
+    text-decoration: underline;
+}
+
+/* Page card */
+.card {
+    background: var(--bg-card);
+    border-radius: 18px;
+    padding: 2.5rem;
+    box-shadow: 0 4px 24px rgba(0, 0, 0, 0.04);
+    width: 100%;
+    max-width: 480px;
+    margin: 0 auto;
+    transition: box-shadow 0.3s ease;
+}
+.card:hover {
+    box-shadow: 0 8px 32px rgba(0, 0, 0, 0.08);
+}
+.card-wide {
+    max-width: 900px;
+}
+.card h2, .card h3 {
+    margin-bottom: 1.25rem;
+    color: var(--text-primary);
+    text-align: center;
+}
+
+/* ChkPoint messages (always visible, unlike the Quiz .alert that JS toggles) */
+.alert-error {
+    background: rgba(255, 59, 48, 0.1);
+    color: var(--danger);
+    display: block;
+}
+.alert-success {
+    background: rgba(52, 199, 89, 0.1);
+    color: var(--success);
+    display: block;
+}
+
+/* Back link to the Quiz pages */
+.back-to-quiz {
+    display: inline-block;
+    margin-bottom: 1.25rem;
+    padding: 0.5rem 1rem;
+    background: rgba(0, 0, 0, 0.05);
+    color: var(--text-primary);
+    border-radius: 980px;
+    text-decoration: none;
+    font-size: 0.9rem;
+    font-weight: 500;
+}
+.back-to-quiz:hover {
+    background: rgba(0, 0, 0, 0.1);
+}
+
+/* Subject tabs */
+.tabs {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    margin-bottom: 1.5rem;
+    border-bottom: 1px solid var(--border-color);
+    padding-bottom: 0.75rem;
+}
+.tab-btn {
+    padding: 0.5rem 1rem;
+    border-radius: 980px;
+    background: rgba(0, 0, 0, 0.05);
+    color: var(--text-secondary);
+    font-size: 0.9rem;
+    font-weight: 500;
+    text-decoration: none;
+    transition: all 0.2s;
+}
+.tab-btn:hover {
+    background: rgba(0, 0, 0, 0.1);
+    color: var(--text-primary);
+}
+.tab-btn.active {
+    background: var(--accent-blue);
+    color: #ffffff;
+}
+
+/* Student grade view */
+.student-info {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 1.25rem;
+    margin-bottom: 1.5rem;
+    padding-bottom: 1.25rem;
+    border-bottom: 1px solid var(--border-color);
+}
+.info-item {
+    flex: 1 1 calc(50% - 1.25rem);
+}
+.info-label {
+    font-size: 0.8rem;
+    color: var(--text-secondary);
+    letter-spacing: 0.5px;
+}
+.info-value {
+    font-size: 1.15rem;
+    font-weight: 600;
+    color: var(--text-primary);
+}
+.grades-container {
+    margin-top: 2rem;
+}
+.grades-table {
+    border-collapse: collapse;
+}
+.grades-table th,
+.grades-table td {
+    text-align: left;
+}
+.grades-table td {
+    font-weight: 500;
+}
+.grades-table tr:last-child td {
+    border-bottom: none;
+}
+.grades-table tr:hover td {
+    background-color: #fbfbfd;
+}
+.grade-total {
+    font-weight: 700 !important;
+    color: var(--accent-blue) !important;
+    font-size: 1.1rem !important;
+}
+
+/* Sync Center (teacher) */
+.subject-slot {
+    background-color: #fbfbfd;
+    border: 1px solid var(--border-color);
+    border-radius: 14px;
+    padding: 1rem;
+    margin-bottom: 1rem;
+}
+.subject-slot h4 {
+    margin-bottom: 0.75rem;
+    font-size: 1rem;
+    color: var(--text-primary);
+}
+.subject-row {
+    display: flex;
+    gap: 1rem;
+}
+.subject-col {
+    flex: 1;
+}
+.table-mapping {
+    background: white;
+    border-radius: 14px;
+    overflow: hidden;
+    border: 1px solid var(--border-color);
+}
+.table-mapping th,
+.table-mapping td {
+    padding: 0.75rem;
+    text-align: left;
+}
+.table-mapping th {
+    background-color: #f5f5f7;
+}
+
+@media (max-width: 600px) {
+    header {
+        padding: 0.75rem 1rem;
+    }
+    .card {
+        padding: 1.5rem;
+    }
+    .subject-row {
+        flex-direction: column;
+        gap: 0.5rem;
+    }
+}

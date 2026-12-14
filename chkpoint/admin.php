@@ -70,50 +70,7 @@ $exams = $examStmt->fetchAll(PDO::FETCH_ASSOC);
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>ระบบซิงค์คะแนน (Sync Center) - ChkPoint</title>
-    <link rel="stylesheet" href="assets/css/style.css">
-    <style>
-        .subject-slot, .mapping-slot {
-            background-color: #f9f9fa;
-            border: 1px solid var(--border-color);
-            border-radius: 8px;
-            padding: 16px;
-            margin-bottom: 16px;
-        }
-        .subject-slot h4, .mapping-slot h4 {
-            margin-bottom: 12px;
-            font-size: 16px;
-            color: var(--text-primary);
-        }
-        .subject-row, .mapping-row {
-            display: flex;
-            gap: 16px;
-        }
-        .subject-col {
-            flex: 1;
-        }
-        @media (max-width: 600px) {
-            .subject-row, .mapping-row {
-                flex-direction: column;
-                gap: 8px;
-            }
-        }
-        .table-mapping {
-            width: 100%;
-            border-collapse: collapse;
-            background: white;
-            border-radius: 8px;
-            overflow: hidden;
-            border: 1px solid var(--border-color);
-        }
-        .table-mapping th, .table-mapping td {
-            padding: 12px;
-            text-align: left;
-            border-bottom: 1px solid var(--border-color);
-        }
-        .table-mapping th {
-            background-color: #f0f0f5;
-        }
-    </style>
+    <link rel="stylesheet" href="../css/style.css?v=5">
 </head>
 <body>
     <header>
@@ -165,7 +122,7 @@ $exams = $examStmt->fetchAll(PDO::FETCH_ASSOC);
                     <?php endforeach; ?>
                     
                     <?php if (!empty($subjects)): ?>
-                        <button type="submit" class="btn">บันทึกลิงก์รายวิชาทั้งหมด</button>
+                        <button type="submit" class="btn btn-primary">บันทึกลิงก์รายวิชาทั้งหมด</button>
                     <?php endif; ?>
                 </form>
             </div>
@@ -213,12 +170,13 @@ $exams = $examStmt->fetchAll(PDO::FETCH_ASSOC);
                             </tbody>
                         </table>
                         <br>
-                        <button type="submit" class="btn">บันทึกการจับคู่ทั้งหมด</button>
+                        <button type="submit" class="btn btn-primary">บันทึกการจับคู่ทั้งหมด</button>
                     <?php endif; ?>
                 </form>
             </div>
             
         </div>
     </main>
+    <script src="../js/app.js"></script>
 </body>
 </html>

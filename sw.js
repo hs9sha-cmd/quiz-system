@@ -1,5 +1,5 @@
 // sw.js - Service Worker for TWM PWA
-const CACHE_NAME = 'twm-quiz-v4';
+const CACHE_NAME = 'twm-quiz-v5';
 const STATIC_ASSETS = [
   './',
   './index.html',
