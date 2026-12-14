@@ -79,16 +79,16 @@ if ($action === 'submit_exam') {
         $syncStmt->execute([$student_id, $attempt['exam_id']]);
         $syncData = $syncStmt->fetch();
 
-        if ($syncData && !empty($syncData['webhook_url']) && !empty($syncData['google_sheet_column'])) {
-            $max_raw = (float)$syncData['max_raw_score'];
-            $max_net = (float)$syncData['max_net_score'];
-            
+        $max_raw = (float)($syncData['max_raw_score'] ?? 0);
+        $max_net = (float)($syncData['max_net_score'] ?? 0);
+
+        // Sync only when the mapping is complete: webhook, column name, and a target net score.
+        // A blank target net score used to compute 0 and overwrite the real score in Google Sheets.
+        if ($syncData && !empty($syncData['webhook_url']) && !empty($syncData['google_sheet_column'])
+            && $max_raw > 0 && $max_net > 0) {
             // Calculate scaled score
-            $scaled_score = 0;
-            if ($max_raw > 0) {
-                $scaled_score = round(($total_raw_score / $max_raw) * $max_net, 2);
-            }
-            
+            $scaled_score = round(($total_raw_score / $max_raw) * $max_net, 2);
+
             $payload = json_encode([
                 'student_id' => $syncData['student_id'],
                 'column_name' => $syncData['google_sheet_column'],

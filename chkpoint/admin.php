@@ -180,7 +180,7 @@ $exams = $examStmt->fetchAll(PDO::FETCH_ASSOC);
                 <h3>2. จับคู่ชื่อการสอบ (Auto-Sync Mapping)</h3>
                 <p style="color: var(--text-secondary); margin-bottom: 16px; font-size: 14px;">
                     กรุณาพิมพ์ "ชื่อคอลัมน์ใน Google Sheets" (เช่น 1, 2, สอบกลางภาค) ให้ตรงกับการสอบในระบบ Quiz<br>
-                    (หากเว้นว่างไว้ ระบบจะไม่ส่งคะแนนของการสอบนี้ไปยัง Google Sheets)
+                    (ต้องกรอกทั้ง "คะแนนเก็บ" และ "ชื่อคอลัมน์" ระบบจึงจะส่งคะแนนไปยัง Google Sheets หากเว้นช่องใดช่องหนึ่งว่างไว้ ระบบจะไม่ส่งคะแนนของการสอบนี้)
                 </p>
                 
                 <form method="POST" action="">
