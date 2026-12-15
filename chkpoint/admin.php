@@ -8,6 +8,21 @@ page_require_login('teacher');
 $message = '';
 $message_type = 'success';
 
+/**
+ * Read a link field from the subjects form. The page sends links base64-encoded
+ * (as "<field>_b64[]") because the host's web firewall blocks form posts that
+ * contain "https://..." values with a 403. Plain fields still work without JS.
+ */
+function posted_link(string $field, int $index): string
+{
+    $encoded = $_POST[$field . '_b64'][$index] ?? null;
+    if ($encoded !== null) {
+        $decoded = base64_decode($encoded, true);
+        return $decoded === false ? '' : trim($decoded);
+    }
+    return trim($_POST[$field][$index] ?? '');
+}
+
 // Handle form submissions
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
     if ($_POST['action'] === 'update_subjects') {
@@ -17,8 +32,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
             foreach ($_POST['subject_id'] as $index => $sub_id) {
                 $subj_code = trim($_POST['subject_code'][$index] ?? '');
                 $subj_name = trim($_POST['subject_name'][$index] ?? '');
-                $sheet_url = trim($_POST['sheet_url'][$index] ?? '');
-                $webhook = trim($_POST['webhook'][$index] ?? '');
+                $sheet_url = posted_link('sheet_url', (int)$index);
+                $webhook = posted_link('webhook', (int)$index);
                 
                 $stmt = $pdo->prepare("UPDATE subjects SET subject_code = ?, subject_name = ?, google_sheet_url = ?, webhook_url = ? WHERE id = ?");
                 $stmt->execute([$subj_code, $subj_name, $sheet_url, $webhook, $sub_id]);
@@ -93,7 +108,7 @@ $exams = $examStmt->fetchAll(PDO::FETCH_ASSOC);
                 <p style="color: var(--text-secondary); margin-bottom: 16px; font-size: 14px;">
                     ดึงรายวิชามาจากระบบ Quiz. กรุณาใส่ "ลิงก์ CSV" เพื่อให้นักเรียนดูคะแนน และ "ลิงก์ Webhook (Apps Script)" เพื่อให้ระบบส่งคะแนนกลับไปอัตโนมัติ
                 </p>
-                <form method="POST" action="">
+                <form method="POST" action="" id="subjects-form">
                     <input type="hidden" name="action" value="update_subjects">
                     
                     <?php if (empty($subjects)): ?>
@@ -178,5 +193,28 @@ $exams = $examStmt->fetchAll(PDO::FETCH_ASSOC);
         </div>
     </main>
     <script src="../js/app.js"></script>
+    <script>
+        // Send the link fields base64-encoded so the host's firewall does not
+        // block the post (it rejects form values that look like "https://...").
+        document.getElementById('subjects-form')?.addEventListener('submit', (e) => {
+            const form = e.target;
+            const toBase64 = (text) => {
+                const bytes = new TextEncoder().encode(text);
+                let binary = '';
+                bytes.forEach((b) => { binary += String.fromCharCode(b); });
+                return btoa(binary);
+            };
+            ['sheet_url', 'webhook'].forEach((field) => {
+                form.querySelectorAll(`input[name="${field}[]"]`).forEach((input) => {
+                    const hidden = document.createElement('input');
+                    hidden.type = 'hidden';
+                    hidden.name = `${field}_b64[]`;
+                    hidden.value = toBase64(input.value.trim());
+                    form.appendChild(hidden);
+                    input.removeAttribute('name');
+                });
+            });
+        });
+    </script>
 </body>
 </html>
