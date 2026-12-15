@@ -65,6 +65,67 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
             $message = 'เกิดข้อผิดพลาดในการบันทึก: ' . $e->getMessage();
             $message_type = 'error';
         }
+    } elseif ($_POST['action'] === 'resync_exam') {
+        // Send the scores of an exam that students submitted earlier to Google Sheets,
+        // using the saved mapping. Each student's best score is sent, as on their dashboard.
+        $message_type = 'error';
+        $stmt = $pdo->prepare("
+            SELECT e.title, e.target_raw_score, e.target_net_score, e.google_sheet_column, s.webhook_url
+            FROM exams e JOIN subjects s ON e.subject_id = s.id
+            WHERE e.id = ?
+        ");
+        $stmt->execute([(int)($_POST['exam_id'] ?? 0)]);
+        $exam = $stmt->fetch(PDO::FETCH_ASSOC);
+        $maxRaw = (float)($exam['target_raw_score'] ?? 0);
+        $maxNet = (float)($exam['target_net_score'] ?? 0);
+        $column = trim((string)($exam['google_sheet_column'] ?? ''));
+        $webhook = trim((string)($exam['webhook_url'] ?? ''));
+
+        if (!$exam) {
+            $message = 'ไม่พบการสอบนี้';
+        } elseif ($webhook === '' || $column === '' || $maxRaw <= 0 || $maxNet <= 0) {
+            $message = 'ส่งคะแนนย้อนหลังไม่ได้: ต้องบันทึกลิงก์ Webhook ของวิชา และบันทึก "คะแนนเก็บ" กับ "ชื่อคอลัมน์" ของการสอบนี้ก่อน';
+        } else {
+            $stmt = $pdo->prepare("
+                SELECT u.username, MAX(ea.raw_score) AS raw_score
+                FROM exam_attempts ea JOIN users u ON u.id = ea.student_id
+                WHERE ea.exam_id = ? AND ea.status = 'submitted'
+                GROUP BY u.id, u.username
+            ");
+            $stmt->execute([(int)$_POST['exam_id']]);
+            $scores = [];
+            foreach ($stmt->fetchAll(PDO::FETCH_ASSOC) as $row) {
+                $scores[$row['username']] = sheet_net_score((float)$row['raw_score'], $maxRaw, $maxNet);
+            }
+
+            if (!$scores) {
+                $message = 'การสอบ "' . $exam['title'] . '" ยังไม่มีนักเรียนส่งข้อสอบ';
+            } else {
+                @set_time_limit(300);
+                $results = sheet_send_scores($webhook, $column, $scores);
+                $sent = [];
+                $notFound = [];
+                $failed = [];
+                foreach ($results as $studentId => [$ok, $reply]) {
+                    if ($ok) {
+                        $sent[] = $studentId;
+                    } elseif (strpos($reply, 'ไม่พบรหัสนักเรียน') !== false) {
+                        $notFound[] = $studentId;
+                    } else {
+                        $failed[$studentId] = $reply;
+                    }
+                }
+
+                $message = 'ส่งคะแนนย้อนหลัง "' . $exam['title'] . '" ไปที่คอลัมน์ "' . $column . '": สำเร็จ ' . count($sent) . ' คน';
+                if ($notFound) {
+                    $message .= ' | ไม่พบรหัสใน Sheet ' . count($notFound) . ' คน (' . implode(', ', $notFound) . ')';
+                }
+                if ($failed) {
+                    $message .= ' | ส่งไม่สำเร็จ ' . count($failed) . ' คน: ' . reset($failed);
+                }
+                $message_type = ($notFound || $failed) ? 'error' : 'success';
+            }
+        }
     }
 }
 
@@ -74,7 +135,12 @@ $stmt->execute();
 $subjects = $stmt->fetchAll(PDO::FETCH_ASSOC);
 
 // Get all exams grouped by subject
-$examStmt = $pdo->prepare("SELECT e.*, s.subject_name FROM exams e JOIN subjects s ON e.subject_id = s.id ORDER BY s.id ASC, e.id DESC");
+$examStmt = $pdo->prepare("
+    SELECT e.*, s.subject_name, s.webhook_url,
+           (SELECT COUNT(DISTINCT ea.student_id) FROM exam_attempts ea WHERE ea.exam_id = e.id AND ea.status = 'submitted') AS submitted_count
+    FROM exams e JOIN subjects s ON e.subject_id = s.id
+    ORDER BY s.id ASC, e.id DESC
+");
 $examStmt->execute();
 $exams = $examStmt->fetchAll(PDO::FETCH_ASSOC);
 
@@ -165,6 +231,7 @@ $exams = $examStmt->fetchAll(PDO::FETCH_ASSOC);
                                     <th>คะแนนเต็ม (ดิบ)</th>
                                     <th style="width: 20%;">คะแนนเก็บ (ที่ต้องการ)</th>
                                     <th style="width: 30%;">ชื่อคอลัมน์ (ใน Google Sheets)</th>
+                                    <th>คะแนนเก่า</th>
                                 </tr>
                             </thead>
                             <tbody>
@@ -180,13 +247,34 @@ $exams = $examStmt->fetchAll(PDO::FETCH_ASSOC);
                                         <input type="hidden" name="exam_id[]" value="<?= $ex['id'] ?>">
                                         <input type="text" name="sheet_column[]" value="<?= htmlspecialchars($ex['google_sheet_column'] ?? '') ?>" placeholder="เช่น '1' หรือ 'กลางภาค'" style="width: 100%; padding: 8px; border: 1px solid #ccc; border-radius: 4px;">
                                     </td>
+                                    <td>
+                                        <?php
+                                        $submitted = (int)$ex['submitted_count'];
+                                        $mapped = !empty($ex['webhook_url']) && trim((string)($ex['google_sheet_column'] ?? '')) !== ''
+                                            && (float)($ex['target_net_score'] ?? 0) > 0 && (float)$ex['target_raw_score'] > 0;
+                                        $confirmText = 'ส่งคะแนนสูงสุดของนักเรียน ' . $submitted . ' คน ในการสอบ "' . $ex['title'] . '" ไปที่คอลัมน์ "' . ($ex['google_sheet_column'] ?? '') . '" ใน Google Sheets?' . "\n\nคะแนนที่มีอยู่ในช่องเหล่านั้นจะถูกเขียนทับ";
+                                        ?>
+                                        <button type="submit" form="resync-form" name="exam_id" value="<?= (int)$ex['id'] ?>"
+                                            class="btn btn-secondary" style="width: auto; white-space: nowrap; padding: 0.5rem 0.9rem; font-size: 0.9rem;"
+                                            <?= ($mapped && $submitted > 0) ? '' : 'disabled' ?>
+                                            title="<?= $mapped ? ($submitted > 0 ? 'ส่งคะแนนของนักเรียนที่สอบแล้วเข้า Google Sheets' : 'ยังไม่มีนักเรียนส่งข้อสอบ') : 'บันทึกลิงก์ Webhook คะแนนเก็บ และชื่อคอลัมน์ก่อน' ?>"
+                                            onclick="return confirm(<?= htmlspecialchars(json_encode($confirmText, JSON_UNESCAPED_UNICODE), ENT_QUOTES) ?>)">
+                                            ส่งย้อนหลัง (<?= $submitted ?> คน)
+                                        </button>
+                                    </td>
                                 </tr>
                                 <?php endforeach; ?>
                             </tbody>
                         </table>
                         <br>
                         <button type="submit" class="btn btn-primary">บันทึกการจับคู่ทั้งหมด</button>
+                        <p style="color: var(--text-secondary); margin-top: 12px; font-size: 14px;">
+                            ปุ่ม "ส่งย้อนหลัง" ส่งคะแนนสูงสุดของนักเรียนที่สอบไปแล้วเข้า Google Sheets โดยใช้ค่าที่<b>บันทึกแล้ว</b> (ถ้าเพิ่งแก้ช่องด้านบน ให้กดบันทึกการจับคู่ก่อน)
+                        </p>
                     <?php endif; ?>
+                </form>
+                <form method="POST" action="" id="resync-form">
+                    <input type="hidden" name="action" value="resync_exam">
                 </form>
             </div>
             
